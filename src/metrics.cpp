@@ -3,6 +3,7 @@
 #include "particle_life/math.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <locale>
 #include <stdexcept>
@@ -13,6 +14,7 @@ MetricsSample collectMetrics(const Simulation& simulation) {
     MetricsSample sample;
     sample.step = simulation.stepIndex();
     sample.total = simulation.particles().size();
+    sample.patchBonds = simulation.patchBondCount();
 
     double speedSum = 0.0;
     for (const Particle& particle : simulation.particles()) {
@@ -39,7 +41,7 @@ MetricsCsvWriter::MetricsCsvWriter(const std::filesystem::path& path)
     }
     output_.imbue(std::locale::classic());
     output_ << std::setprecision(17);
-    output_ << "step,total,F,A,B,S,L,mean_speed,max_speed,kinetic_energy\n";
+    output_ << "step,total,F,A,B,S,L,P,patch_bonds,mean_speed,max_speed,kinetic_energy\n";
 }
 
 void MetricsCsvWriter::append(const Simulation& simulation) {
@@ -51,8 +53,8 @@ void MetricsCsvWriter::append(const MetricsSample& sample) {
     for (const std::size_t count : sample.typeCounts) {
         output_ << ',' << count;
     }
-    output_ << ',' << sample.meanSpeed << ',' << sample.maximumSpeed << ','
-            << sample.kineticEnergy << '\n';
+    output_ << ',' << sample.patchBonds << ',' << sample.meanSpeed << ','
+            << sample.maximumSpeed << ',' << sample.kineticEnergy << '\n';
     output_.flush();
 
     if (!output_) {

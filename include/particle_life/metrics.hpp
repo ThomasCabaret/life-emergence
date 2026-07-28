@@ -13,7 +13,8 @@ namespace particle_life {
 struct MetricsSample {
     std::uint64_t step = 0;
     std::size_t total = 0;
-    std::array<std::size_t, 5> typeCounts{};
+    std::array<std::size_t, 6> typeCounts{};
+    std::size_t patchBonds = 0;
     double meanSpeed = 0.0;
     double maximumSpeed = 0.0;
     double kineticEnergy = 0.0;

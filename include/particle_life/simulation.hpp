@@ -16,13 +16,45 @@ enum class NeighborSearchMode : std::uint8_t {
     SpatialGrid = 1
 };
 
+enum class BoundaryMode : std::uint8_t {
+    LegacyContainment = 0,
+    Destroy = 1,
+    Reflect = 2,
+    Wrap = 3
+};
+
+struct PatchParticleConfig {
+    // Geometry and reversible association.
+    float bondLength = 5.0f;
+    float captureRadius = 3.0f;
+    float captureAngle = 1.2f;
+    float preferredTurnAngle = 0.40f;
+
+    // Mechanical stability of an existing bond.
+    float bondStiffness = 3.0f;
+    float bendingStiffness = 0.7f;
+    float bondDamping = 0.25f;
+    float breakDistance = 4.0f;
+    float breakAngle = 1.8f;
+
+    // Non-bonded P-P contact. This is what keeps two already saturated
+    // membranes from simply occupying the same space.
+    float coreRepulsionRadius = 4.0f;
+    float coreRepulsionStrength = 10.0f;
+
+    // Deliberately simple laboratory "temperature" control. It injects random
+    // force/torque into P particles and can also break bonds stochastically.
+    float temperature = 0.30f;
+    float thermalBreakRate = 0.20f;
+};
+
 struct SimulationConfig {
     int worldWidth = 480;
     int worldHeight = 270;
     float dotSize = 2.0f;
 
     bool centerize = false;
-    bool destroyAtBoundary = false;
+    BoundaryMode boundaryMode = BoundaryMode::LegacyContainment;
 
     float interactionRadius = 13.0f;
     float brownianSpeed = 0.2f;
@@ -39,6 +71,7 @@ struct SimulationConfig {
     float oppositionThreshold = 1.426f;
     float centerForce = 0.0001f;
 
+    PatchParticleConfig patch;
     NeighborSearchMode neighborSearchMode = NeighborSearchMode::SpatialGrid;
 };
 
@@ -46,6 +79,7 @@ struct SimulationSnapshot {
     SimulationConfig config;
     std::uint32_t seed = 0;
     std::uint64_t step = 0;
+    ParticleId nextParticleId = 1;
     std::string randomEngineState;
     std::vector<Particle> particles;
 };
@@ -71,6 +105,9 @@ public:
     std::size_t spawn(ParticleType type, Vec2 origin = {});
     void spawnMany(ParticleType type, std::size_t count, Vec2 origin = {});
 
+    std::size_t patchBondCount() const noexcept;
+    void breakAllPatchBonds() noexcept;
+
     void step();
     void runSteps(std::uint64_t count);
 
@@ -86,13 +123,23 @@ private:
         Vec2& outputForce,
         float& outputTorque);
 
-    void collectCandidates(std::size_t particleIndex, std::vector<std::size_t>& output) const;
+    Vec2 displacementBetween(const Vec2& from, const Vec2& to) const noexcept;
+    void collectCandidates(
+        std::size_t particleIndex,
+        float searchRadius,
+        std::vector<std::size_t>& output) const;
     void compactActiveParticles(const std::vector<std::uint8_t>& active);
+    void repairPatchBondConsistency();
+    void updatePatchBonds();
+    void applyPatchBondForces();
+    void applyPatchCoreRepulsion();
+    void applyPostIntegrationBoundary(Particle& particle) const noexcept;
 
     SimulationConfig config_;
     std::uint32_t seed_ = 0;
     std::mt19937 randomEngine_;
     std::uint64_t step_ = 0;
+    ParticleId nextParticleId_ = 1;
     std::vector<Particle> particles_;
     SpatialGrid spatialGrid_;
 };

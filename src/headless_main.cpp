@@ -25,8 +25,10 @@ struct Options {
     std::uint64_t metricsEvery = 100;
     double realtimeStepsPerSecond = 0.0;
     bool bruteForce = false;
+    particle_life::BoundaryMode boundaryMode = particle_life::BoundaryMode::LegacyContainment;
+    bool boundarySpecified = false;
 
-    std::array<std::size_t, 5> initialCounts{};
+    std::array<std::size_t, 6> initialCounts{};
 
     bool periodicSourceEnabled = false;
     particle_life::PeriodicSource periodicSource;
@@ -67,6 +69,23 @@ const char* requireValue(int argc, char** argv, int& index) {
     return argv[++index];
 }
 
+particle_life::BoundaryMode parseBoundaryMode(const std::string& value) {
+    if (value == "contain" || value == "legacy") {
+        return particle_life::BoundaryMode::LegacyContainment;
+    }
+    if (value == "destroy") {
+        return particle_life::BoundaryMode::Destroy;
+    }
+    if (value == "reflect" || value == "closed") {
+        return particle_life::BoundaryMode::Reflect;
+    }
+    if (value == "wrap" || value == "periodic") {
+        return particle_life::BoundaryMode::Wrap;
+    }
+    throw std::invalid_argument(
+        "--boundary expects contain, destroy, reflect or wrap");
+}
+
 Options parseOptions(int argc, char** argv) {
     Options options;
     for (int index = 1; index < argc; ++index) {
@@ -89,6 +108,9 @@ Options parseOptions(int argc, char** argv) {
             options.realtimeStepsPerSecond = parseDouble(requireValue(argc, argv, index));
         } else if (argument == "--brute-force") {
             options.bruteForce = true;
+        } else if (argument == "--boundary") {
+            options.boundaryMode = parseBoundaryMode(requireValue(argc, argv, index));
+            options.boundarySpecified = true;
         } else if (argument == "--initial-f") {
             options.initialCounts[0] = parseUnsigned64(requireValue(argc, argv, index));
         } else if (argument == "--initial-a") {
@@ -99,10 +121,12 @@ Options parseOptions(int argc, char** argv) {
             options.initialCounts[3] = parseUnsigned64(requireValue(argc, argv, index));
         } else if (argument == "--initial-l") {
             options.initialCounts[4] = parseUnsigned64(requireValue(argc, argv, index));
+        } else if (argument == "--initial-p") {
+            options.initialCounts[5] = parseUnsigned64(requireValue(argc, argv, index));
         } else if (argument == "--source-type") {
             const std::string value = requireValue(argc, argv, index);
             if (value.size() != 1U) {
-                throw std::invalid_argument("--source-type expects one of F, A, B, S, L");
+                throw std::invalid_argument("--source-type expects one of F, A, B, S, L, P");
             }
             options.periodicSource.type = particle_life::particleTypeFromCode(value[0]);
             options.periodicSourceEnabled = true;
@@ -131,8 +155,10 @@ Options parseOptions(int argc, char** argv) {
                 << "  --checkpoint FILE [--checkpoint-every N]\n"
                 << "  --metrics FILE [--metrics-every N]\n"
                 << "  --realtime-hz HZ --brute-force\n"
-                << "  --initial-f N --initial-a N --initial-b N --initial-s N --initial-l N\n"
-                << "  --source-type F|A|B|S|L --source-count N --source-period N\n"
+                << "  --boundary contain|destroy|reflect|wrap\n"
+                << "  --initial-f N --initial-a N --initial-b N --initial-s N\n"
+                << "  --initial-l N --initial-p N\n"
+                << "  --source-type F|A|B|S|L|P --source-count N --source-period N\n"
                 << "  --source-start N --source-end N --source-x X --source-y Y\n";
             std::exit(0);
         } else {
@@ -155,14 +181,18 @@ int main(int argc, char** argv) {
         if (options.bruteForce) {
             simulation.config().neighborSearchMode = particle_life::NeighborSearchMode::BruteForce;
         }
+        if (options.boundarySpecified) {
+            simulation.config().boundaryMode = options.boundaryMode;
+        }
 
         particle_life::ExperimentPlan experiment;
-        const std::array<particle_life::ParticleType, 5> types = {
+        const std::array<particle_life::ParticleType, 6> types = {
             particle_life::ParticleType::F,
             particle_life::ParticleType::A,
             particle_life::ParticleType::B,
             particle_life::ParticleType::S,
-            particle_life::ParticleType::L
+            particle_life::ParticleType::L,
+            particle_life::ParticleType::P
         };
         for (std::size_t index = 0; index < types.size(); ++index) {
             if (options.initialCounts[index] != 0U) {
@@ -189,7 +219,8 @@ int main(int argc, char** argv) {
                   << " total=" << metrics.total << " F=" << metrics.typeCounts[0]
                   << " A=" << metrics.typeCounts[1] << " B=" << metrics.typeCounts[2]
                   << " S=" << metrics.typeCounts[3] << " L=" << metrics.typeCounts[4]
-                  << '\n';
+                  << " P=" << metrics.typeCounts[5]
+                  << " patch_bonds=" << metrics.patchBonds << '\n';
         return 0;
     } catch (const std::exception& exception) {
         std::cerr << "Error: " << exception.what() << '\n';
