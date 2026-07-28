@@ -1,3 +1,50 @@
-build*/
+# CMake build trees and generated files
+/build/
+/build-*/
+/out/
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+compile_commands.json
+install_manifest.txt
+
+# User-specific CMake configuration
+CMakeUserPresets.json
+
+# Visual Studio and MSVC generated files
 .vs/
+*.sln
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.VC.db
+*.VC.VC.opendb
+*.opendb
+ipch/
+
+# Other editors
 .vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# vcpkg manifest installation output
+/vcpkg_installed/
+
+# Simulation output
+*.checkpoint
+*.csv
+*.log
+
+# Windows and macOS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
